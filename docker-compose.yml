@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  password-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: password-manager:latest
+    container_name: password_manager_app
+
+    # Variables d'environnement
+    environment:
+      - DISPLAY=${DISPLAY:-:99}
+      - DATABASE_PATH=/app/data/passwords.db
+      - ENABLE_BACKUP=true
+      - BACKUP_INTERVAL=3600  # Sauvegarde toutes les heures
+
+    # Volumes persistants
+    volumes:
+      - password_data:/app/data
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw  # Partage X11 pour GUI
+      - ./backups:/app/backups  # Répertoire de sauvegardes
+
+    # Réseau
+    networks:
+      - password_manager_network
+
+    # Politique de redémarrage
+    restart: unless-stopped
+
+    # Ressources limitées pour la sécurité
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+    # Santé du conteneur
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import sys; sys.path.insert(0, 'src'); from src.backend.database_manager import DatabaseManager; print('OK')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Service de sauvegarde automatique
+  backup-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+    image: password-manager-backup:latest
+    container_name: password_manager_backup
+
+    environment:
+      - BACKUP_SOURCE=/app/data
+      - BACKUP_DESTINATION=/app/backups
+      - BACKUP_RETENTION_DAYS=30
+
+    volumes:
+      - password_data:/app/data:ro  # Lecture seule
+      - ./backups:/app/backups
+
+    networks:
+      - password_manager_network
+
+    restart: unless-stopped
+
+    # Démarre seulement après l'application principale
+    depends_on:
+      password-manager:
+        condition: service_healthy
+
+# Volumes persistants
+volumes:
+  password_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./data
+
+# Réseau isolé
+networks:
+  password_manager_network:
+    driver: bridge
+    internal: false  # Permet l'accès internet pour les mises à jour
