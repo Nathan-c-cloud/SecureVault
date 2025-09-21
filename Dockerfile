@@ -12,7 +12,6 @@ ENV DISPLAY=:0
 
 # Installation des dépendances système
 RUN apt-get update && apt-get install -y \
-    python3-tk \
     xvfb \
     x11-apps \
     && rm -rf /var/lib/apt/lists/*

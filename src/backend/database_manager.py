@@ -23,7 +23,7 @@ class DatabaseManager:
         self.encryption_key = None
 
         # Affiche le chemin pour debug
-        print(f"📁 Chemin de la base de données : {self.db_path}")
+        print(f"Chemin de la base de données : {self.db_path}")
 
         self.init_database()
 
@@ -33,7 +33,7 @@ class DatabaseManager:
             # Crée le répertoire parent si nécessaire (seulement si le chemin contient des répertoires)
             db_dir = os.path.dirname(self.db_path)
             if db_dir and db_dir != '' and db_dir != '.':
-                print(f"📂 Création du répertoire : {db_dir}")
+                print(f"Création du répertoire : {db_dir}")
                 os.makedirs(db_dir, exist_ok=True)
 
             # Teste les permissions d'écriture
@@ -42,7 +42,7 @@ class DatabaseManager:
                 with open(test_file, 'w') as f:
                     f.write('test')
                 os.remove(test_file)
-                print("✅ Permissions d'écriture vérifiées")
+                print("Permissions d'écriture vérifiées")
             except Exception as perm_error:
                 raise Exception(f"Pas de permissions d'écriture dans {db_dir}: {perm_error}")
 
@@ -76,7 +76,7 @@ class DatabaseManager:
 
             conn.commit()
             conn.close()
-            print("✅ Base de données initialisée avec succès")
+            print("Base de données initialisée avec succès")
 
         except Exception as e:
             error_msg = f"Erreur lors de l'initialisation de la base : {e}"

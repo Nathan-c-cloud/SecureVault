@@ -1,334 +1,246 @@
-import tkinter as tk
-from tkinter import ttk, messagebox
+# Import des modules standards
+import secrets
+import string
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
+# Import PySide6
+from PySide6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QCheckBox, QSpinBox, QTextEdit, QProgressBar, QGroupBox,
+    QFrame, QMessageBox, QApplication
+)
+
+# Import des autres modules du projet
+try:
+    from ...utils.clipboard_manager import ClipboardManager
+except ImportError:
+    import sys
+    import os
+    sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+    from src.utils.clipboard_manager import ClipboardManager
 
 
-class GeneratorDialog:
-    """Dialogue du générateur de mots de passe"""
+class GeneratorDialog(QDialog):
+    """Dialog de génération de mots de passe sécurisés"""
 
     def __init__(self, parent, password_service):
+        super().__init__(parent)
         self.password_service = password_service
+        self.clipboard_manager = ClipboardManager(auto_clear_delay=30)
 
-        # Création de la fenêtre
-        self.dialog = tk.Toplevel(parent)
-        self.dialog.title("🎲 Générateur de Mots de Passe")
-        self.dialog.geometry("500x600")
-        self.dialog.resizable(False, False)
-        self.dialog.transient(parent)
+        # Configuration de la fenêtre
+        self.setWindowTitle("Générateur de Mots de Passe")
+        self.setFixedSize(600, 700)
+        self.setModal(True)
 
-        # Centre la fenêtre
-        self.center_window()
+        # Variables de contrôle
+        self.password_visible = False
+        self.current_password = ""
 
-        # Grab sécurisé
-        self.dialog.update_idletasks()
-        try:
-            self.dialog.grab_set()
-        except tk.TclError:
-            self.dialog.after(100, self._try_grab)
+        # Création de l'interface
+        self.setup_ui()
 
-    def _try_grab(self):
-        """Essaie de faire le grab avec gestion d'erreur"""
-        try:
-            self.dialog.grab_set()
-        except tk.TclError:
-            print("Attention: Impossible de rendre la fenêtre modale")
-
-        self.create_widgets()
-
-        # Génère un mot de passe initial
+        # Génération initiale
         self.generate_password()
 
-        # Bind des raccourcis
-        self.dialog.bind('<F5>', lambda e: self.generate_password())
-        self.dialog.bind('<Control-c>', lambda e: self.copy_password())
-        self.dialog.bind('<Escape>', lambda e: self.dialog.destroy())
+        # Affichage
+        self.exec()
 
-        # Attend que la fenêtre soit fermée
-        self.dialog.wait_window()
-
-    def center_window(self):
-        """Centre la fenêtre sur l'écran"""
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (500 // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (600 // 2)
-        self.dialog.geometry(f"500x600+{x}+{y}")
-
-    def create_widgets(self):
-        """Crée les widgets de la fenêtre"""
-        main_frame = ttk.Frame(self.dialog, padding="20")
-        main_frame.pack(fill=tk.BOTH, expand=True)
+    def setup_ui(self):
+        """Configure l'interface utilisateur"""
+        layout = QVBoxLayout(self)
+        layout.setSpacing(15)
 
         # Titre
-        title_label = ttk.Label(main_frame, text="🎲 Générateur de Mots de Passe", 
-                               font=('Arial', 16, 'bold'))
-        title_label.pack(pady=(0, 20))
+        title_label = QLabel("Générateur de Mots de Passe")
+        title_font = QFont()
+        title_font.setPointSize(16)
+        title_font.setBold(True)
+        title_label.setFont(title_font)
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title_label)
 
-        # Options de génération
-        self.create_options_section(main_frame)
+        # Options de longueur
+        length_group = QGroupBox("Longueur")
+        length_layout = QHBoxLayout(length_group)
 
-        # Résultat
-        self.create_result_section(main_frame)
+        length_layout.addWidget(QLabel("Caractères:"))
+        self.length_spin = QSpinBox()
+        self.length_spin.setRange(8, 64)
+        self.length_spin.setValue(16)
+        self.length_spin.valueChanged.connect(self.generate_password)
+        length_layout.addWidget(self.length_spin)
+        length_layout.addStretch()
 
-        # Évaluation
-        self.create_strength_section(main_frame)
+        layout.addWidget(length_group)
 
-        # Mots de passe mémorables
-        self.create_memorable_section(main_frame)
+        # Options de types de caractères
+        options_group = QGroupBox("Types de caractères")
+        options_layout = QVBoxLayout(options_group)
 
-        # Boutons
-        self.create_buttons(main_frame)
+        self.use_uppercase = QCheckBox("Majuscules (A-Z)")
+        self.use_uppercase.setChecked(True)
+        self.use_uppercase.toggled.connect(self.generate_password)
+        options_layout.addWidget(self.use_uppercase)
 
-    def create_options_section(self, parent):
-        """Crée la section des options"""
-        options_frame = ttk.LabelFrame(parent, text="⚙️ Options de génération", padding="15")
-        options_frame.pack(fill=tk.X, pady=(0, 15))
+        self.use_lowercase = QCheckBox("Minuscules (a-z)")
+        self.use_lowercase.setChecked(True)
+        self.use_lowercase.toggled.connect(self.generate_password)
+        options_layout.addWidget(self.use_lowercase)
 
-        # Longueur avec slider
-        length_frame = ttk.Frame(options_frame)
-        length_frame.pack(fill=tk.X, pady=5)
+        self.use_digits = QCheckBox("Chiffres (0-9)")
+        self.use_digits.setChecked(True)
+        self.use_digits.toggled.connect(self.generate_password)
+        options_layout.addWidget(self.use_digits)
 
-        ttk.Label(length_frame, text="Longueur:").pack(side=tk.LEFT)
+        self.use_special = QCheckBox("Caractères spéciaux (!@#$...)")
+        self.use_special.setChecked(True)
+        self.use_special.toggled.connect(self.generate_password)
+        options_layout.addWidget(self.use_special)
 
-        self.length_var = tk.IntVar(value=16)
-        self.length_scale = ttk.Scale(length_frame, from_=4, to=64, 
-                                     variable=self.length_var, 
-                                     orient=tk.HORIZONTAL, 
-                                     command=self.on_option_change)
-        self.length_scale.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(10, 10))
+        self.exclude_ambiguous = QCheckBox("Exclure caractères ambigus (0,O,l,1)")
+        self.exclude_ambiguous.setChecked(True)
+        self.exclude_ambiguous.toggled.connect(self.generate_password)
+        options_layout.addWidget(self.exclude_ambiguous)
 
-        self.length_label = ttk.Label(length_frame, text="16", width=3)
-        self.length_label.pack(side=tk.RIGHT)
+        layout.addWidget(options_group)
 
-        # Cases à cocher pour types de caractères
-        self.use_uppercase = tk.BooleanVar(value=True)
-        self.use_lowercase = tk.BooleanVar(value=True)
-        self.use_digits = tk.BooleanVar(value=True)
-        self.use_special = tk.BooleanVar(value=True)
-        self.exclude_ambiguous = tk.BooleanVar(value=False)
+        # Affichage du mot de passe
+        result_group = QGroupBox("Mot de passe généré")
+        result_layout = QVBoxLayout(result_group)
 
-        ttk.Checkbutton(options_frame, text="🔤 Majuscules (A-Z)", 
-                       variable=self.use_uppercase, 
-                       command=self.on_option_change).pack(anchor=tk.W, pady=2)
-        ttk.Checkbutton(options_frame, text="🔡 Minuscules (a-z)", 
-                       variable=self.use_lowercase, 
-                       command=self.on_option_change).pack(anchor=tk.W, pady=2)
-        ttk.Checkbutton(options_frame, text="🔢 Chiffres (0-9)", 
-                       variable=self.use_digits, 
-                       command=self.on_option_change).pack(anchor=tk.W, pady=2)
-        ttk.Checkbutton(options_frame, text="🔣 Caractères spéciaux (!@#$...)", 
-                       variable=self.use_special, 
-                       command=self.on_option_change).pack(anchor=tk.W, pady=2)
-        ttk.Checkbutton(options_frame, text="⚠️ Exclure caractères ambigus (0,O,l,1...)", 
-                       variable=self.exclude_ambiguous, 
-                       command=self.on_option_change).pack(anchor=tk.W, pady=2)
-
-    def create_result_section(self, parent):
-        """Crée la section du résultat"""
-        result_frame = ttk.LabelFrame(parent, text="🔐 Mot de passe généré", padding="15")
-        result_frame.pack(fill=tk.X, pady=(0, 15))
-
-        # Champ de résultat
-        self.password_var = tk.StringVar()
-        self.password_entry = tk.Entry(result_frame, textvariable=self.password_var, 
-                                      font=('Courier', 12), state='readonly',
-                                      justify=tk.CENTER)
-        self.password_entry.pack(fill=tk.X, pady=(0, 10))
+        self.password_display = QTextEdit()
+        self.password_display.setMaximumHeight(80)
+        self.password_display.setReadOnly(True)
+        password_font = QFont("Consolas")
+        password_font.setPointSize(12)
+        self.password_display.setFont(password_font)
+        result_layout.addWidget(self.password_display)
 
         # Boutons d'action
-        action_frame = ttk.Frame(result_frame)
-        action_frame.pack(fill=tk.X)
+        button_frame = QFrame()
+        button_layout = QHBoxLayout(button_frame)
 
-        ttk.Button(action_frame, text="🔄 Régénérer (F5)", 
-                  command=self.generate_password).pack(side=tk.LEFT, padx=(0, 5))
-        ttk.Button(action_frame, text="📋 Copier (Ctrl+C)", 
-                  command=self.copy_password).pack(side=tk.LEFT, padx=5)
-        ttk.Button(action_frame, text="👁️ Afficher", 
-                  command=self.toggle_visibility).pack(side=tk.LEFT, padx=5)
+        generate_btn = QPushButton("Générer")
+        generate_btn.clicked.connect(self.generate_password)
+        button_layout.addWidget(generate_btn)
 
-        self.password_visible = False
+        copy_btn = QPushButton("Copier")
+        copy_btn.clicked.connect(self.copy_password)
+        button_layout.addWidget(copy_btn)
 
-    def create_strength_section(self, parent):
-        """Crée la section d'évaluation de la force"""
-        self.strength_frame = ttk.LabelFrame(parent, text="📊 Évaluation de la force", padding="15")
-        self.strength_frame.pack(fill=tk.X, pady=(0, 15))
+        toggle_btn = QPushButton("Voir/Cacher")
+        toggle_btn.clicked.connect(self.toggle_visibility)
+        button_layout.addWidget(toggle_btn)
 
-        # Label de force
-        self.strength_label = ttk.Label(self.strength_frame, text="", 
-                                       font=('Arial', 12, 'bold'))
-        self.strength_label.pack(pady=(0, 5))
+        result_layout.addWidget(button_frame)
+        layout.addWidget(result_group)
 
-        # Barre de progression
-        self.strength_bar = ttk.Progressbar(self.strength_frame, length=400, 
-                                           maximum=100)
-        self.strength_bar.pack(pady=(0, 10))
+        # Évaluation de la force
+        strength_group = QGroupBox("Force du mot de passe")
+        strength_layout = QVBoxLayout(strength_group)
 
-        # Recommandations
-        self.recommendations_label = ttk.Label(self.strength_frame, text="", 
-                                             wraplength=450, justify=tk.LEFT,
-                                             font=('Arial', 9))
-        self.recommendations_label.pack(anchor=tk.W)
+        self.strength_label = QLabel("En attente...")
+        strength_layout.addWidget(self.strength_label)
 
-    def create_memorable_section(self, parent):
-        """Crée la section des mots de passe mémorables"""
-        memorable_frame = ttk.LabelFrame(parent, text="🧠 Mot de passe mémorable", padding="15")
-        memorable_frame.pack(fill=tk.X, pady=(0, 15))
+        self.strength_bar = QProgressBar()
+        self.strength_bar.setMaximum(100)
+        strength_layout.addWidget(self.strength_bar)
 
-        # Champ mémorable
-        self.memorable_var = tk.StringVar()
-        memorable_entry = tk.Entry(memorable_frame, textvariable=self.memorable_var, 
-                                  font=('Arial', 11), state='readonly',
-                                  justify=tk.CENTER)
-        memorable_entry.pack(fill=tk.X, pady=(0, 10))
+        layout.addWidget(strength_group)
 
-        # Boutons mémorables
-        memorable_buttons = ttk.Frame(memorable_frame)
-        memorable_buttons.pack()
-
-        ttk.Button(memorable_buttons, text="🔄 Générer mémorable", 
-                  command=self.generate_memorable).pack(side=tk.LEFT, padx=(0, 5))
-        ttk.Button(memorable_buttons, text="📋 Copier", 
-                  command=self.copy_memorable).pack(side=tk.LEFT)
-
-    def create_buttons(self, parent):
-        """Crée les boutons de fermeture"""
-        button_frame = ttk.Frame(parent)
-        button_frame.pack(fill=tk.X, pady=(10, 0))
-
-        ttk.Button(button_frame, text="Fermer", 
-                  command=self.dialog.destroy).pack(side=tk.RIGHT)
-
-        # Raccourcis
-        shortcuts_label = ttk.Label(button_frame, 
-                                   text="F5: Régénérer | Ctrl+C: Copier | Esc: Fermer", 
-                                   font=('Arial', 8), foreground='gray')
-        shortcuts_label.pack(side=tk.LEFT)
-
-    def on_option_change(self, *args):
-        """Gère le changement d'options"""
-        # Met à jour le label de longueur
-        length = int(self.length_var.get())
-        self.length_label.config(text=str(length))
-
-        # Régénère le mot de passe
-        self.generate_password()
+        # Bouton de fermeture
+        close_btn = QPushButton("Fermer")
+        close_btn.clicked.connect(self.accept)
+        layout.addWidget(close_btn)
 
     def generate_password(self):
         """Génère un nouveau mot de passe"""
         try:
-            # Vérifie qu'au moins un type de caractère est sélectionné
-            if not any([
-                self.use_uppercase.get(),
-                self.use_lowercase.get(), 
-                self.use_digits.get(),
-                self.use_special.get()
-            ]):
-                messagebox.showwarning("Options invalides", 
-                                     "Veuillez sélectionner au moins un type de caractère")
-                self.use_lowercase.set(True)
-                self.use_uppercase.set(True)
+            length = self.length_spin.value()
 
-            # Génère le mot de passe
-            password = self.password_service.generate_password(
-                length=int(self.length_var.get()),
-                use_uppercase=self.use_uppercase.get(),
-                use_lowercase=self.use_lowercase.get(),
-                use_digits=self.use_digits.get(),
-                use_special=self.use_special.get(),
-                exclude_ambiguous=self.exclude_ambiguous.get()
-            )
+            # Construction du jeu de caractères
+            charset = ""
 
-            self.password_var.set(password)
+            if self.use_lowercase.isChecked():
+                charset += string.ascii_lowercase
+            if self.use_uppercase.isChecked():
+                charset += string.ascii_uppercase
+            if self.use_digits.isChecked():
+                charset += string.digits
+            if self.use_special.isChecked():
+                charset += "!@#$%^&*()_+-=[]{}|;:,.<>?"
 
-            # Cache le mot de passe par défaut
-            if not self.password_visible:
-                display_password = "•" * len(password)
-                self.password_entry.config(show="•")
+            # Exclusion des caractères ambigus
+            if self.exclude_ambiguous.isChecked():
+                for char in "0O1lI":
+                    charset = charset.replace(char, "")
 
-            # Met à jour l'évaluation
-            self.update_strength(password)
-
-        except Exception as e:
-            messagebox.showerror("Erreur", f"Erreur lors de la génération : {e}")
-
-    def generate_memorable(self):
-        """Génère un mot de passe mémorable"""
-        try:
-            password = self.password_service.generate_memorable_password()
-            self.memorable_var.set(password)
-        except Exception as e:
-            messagebox.showerror("Erreur", f"Erreur lors de la génération : {e}")
-
-    def update_strength(self, password):
-        """Met à jour l'affichage de la force du mot de passe"""
-        try:
-            strength = self.password_service.evaluate_password_strength(password)
-
-            # Couleur selon le score
-            if strength['score'] >= 90:
-                color = "#27ae60"  # Vert foncé
-                emoji = "🛡️"
-            elif strength['score'] >= 80:
-                color = "#2ecc71"  # Vert
-                emoji = "🔒"
-            elif strength['score'] >= 60:
-                color = "#f39c12"  # Orange
-                emoji = "⚠️"
-            elif strength['score'] >= 40:
-                color = "#e67e22"  # Orange foncé
-                emoji = "😐"
+            if not charset:
+                self.current_password = "Erreur: Aucun type de caractère sélectionné"
             else:
-                color = "#e74c3c"  # Rouge
-                emoji = "⚡"
+                # Génération sécurisée
+                self.current_password = ''.join(secrets.choice(charset) for _ in range(length))
 
-            # Met à jour le label
-            self.strength_label.config(
-                text=f"{emoji} {strength['strength']} ({strength['score']}/100)",
-                foreground=color
-            )
-
-            # Met à jour la barre
-            self.strength_bar.config(value=strength['score'])
-
-            # Recommandations
-            if strength['issues']:
-                recommendations_text = "💡 Recommandations:\n• " + "\n• ".join(strength['issues'])
-                self.recommendations_label.config(text=recommendations_text, foreground="#d35400")
-            else:
-                self.recommendations_label.config(text="✅ Excellent mot de passe !", foreground="#27ae60")
+            # Mise à jour de l'affichage
+            self.display_password()
+            self.update_strength()
 
         except Exception as e:
-            print(f"Erreur lors de l'évaluation : {e}")
+            self.current_password = f"Erreur: {str(e)}"
+            self.display_password()
+
+    def display_password(self):
+        """Affiche le mot de passe"""
+        if self.password_visible:
+            self.password_display.setText(self.current_password)
+        else:
+            hidden = "●" * len(self.current_password) if "Erreur" not in self.current_password else self.current_password
+            self.password_display.setText(hidden)
 
     def toggle_visibility(self):
         """Bascule la visibilité du mot de passe"""
-        if self.password_visible:
-            self.password_entry.config(show="•")
-            self.password_visible = False
-        else:
-            self.password_entry.config(show="")
-            self.password_visible = True
+        self.password_visible = not self.password_visible
+        self.display_password()
+
+    def update_strength(self):
+        """Met à jour l'évaluation de la force"""
+        if "Erreur" in self.current_password:
+            self.strength_label.setText("Impossible d'évaluer")
+            self.strength_bar.setValue(0)
+            return
+
+        try:
+            strength = self.password_service.evaluate_password_strength(self.current_password)
+            score = strength['score']
+            level = strength['strength']
+
+            self.strength_bar.setValue(score)
+
+            if score >= 80:
+                color = "green"
+                emoji = "🟢"
+            elif score >= 60:
+                color = "orange"
+                emoji = "🟡"
+            else:
+                color = "red"
+                emoji = "🔴"
+
+            self.strength_label.setText(f"{emoji} {level} ({score}%)")
+            self.strength_label.setStyleSheet(f"color: {color}; font-weight: bold;")
+
+        except Exception as e:
+            self.strength_label.setText(f"Erreur: {str(e)}")
+            self.strength_bar.setValue(0)
 
     def copy_password(self):
-        """Copie le mot de passe principal"""
-        password = self.password_var.get()
-        if password:
+        """Copie le mot de passe dans le presse-papier"""
+        if "Erreur" not in self.current_password:
             try:
-                self.dialog.clipboard_clear()
-                self.dialog.clipboard_append(password)
-                self.dialog.update()
-                messagebox.showinfo("Copié", 
-                                  f"Mot de passe copié dans le presse-papier !\n"
-                                  f"Longueur: {len(password)} caractères")
+                clipboard = QApplication.clipboard()
+                clipboard.setText(self.current_password)
+                QMessageBox.information(self, "Copié", "Mot de passe copié dans le presse-papier !")
             except Exception as e:
-                messagebox.showerror("Erreur", f"Impossible de copier : {e}")
-
-    def copy_memorable(self):
-        """Copie le mot de passe mémorable"""
-        password = self.memorable_var.get()
-        if password:
-            try:
-                self.dialog.clipboard_clear()
-                self.dialog.clipboard_append(password)
-                self.dialog.update()
-                messagebox.showinfo("Copié", "Mot de passe mémorable copié dans le presse-papier !")
-            except Exception as e:
-                messagebox.showerror("Erreur", f"Impossible de copier : {e}")
+                QMessageBox.critical(self, "Erreur", f"Erreur de copie: {e}")

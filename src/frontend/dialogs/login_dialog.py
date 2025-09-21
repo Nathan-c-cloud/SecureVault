@@ -1,100 +1,100 @@
-import tkinter as tk
-from tkinter import ttk, messagebox
+from PySide6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, 
+    QPushButton, QFrame, QMessageBox, QApplication, QCheckBox, QGroupBox
+)
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QPixmap
 
 
-class LoginDialog:
+class LoginDialog(QDialog):
     """Dialogue de connexion/configuration du mot de passe maître"""
 
     def __init__(self, parent, title, message, is_setup=False):
+        super().__init__(parent)
         self.result = None
         self.is_setup = is_setup
-        self.message = message
 
-        # Création de la fenêtre
-        self.dialog = tk.Toplevel(parent)
-        self.dialog.title(title)
-        self.dialog.geometry("450x350")
-        self.dialog.resizable(False, False)
-        self.dialog.transient(parent)
+        # Configuration de la fenêtre
+        self.setWindowTitle(title)
+        self.setFixedSize(450, 350)
+        self.setModal(True)
 
         # Centre la fenêtre
         self.center_window()
 
-        # Crée les widgets immédiatement
+        # Crée l'interface
         self.create_widgets(message)
 
-        # Essaie de définir le grab après que la fenêtre soit visible
-        self.dialog.update_idletasks()
-        try:
-            self.dialog.grab_set()
-        except tk.TclError:
-            # Si grab_set échoue, essaie après un délai
-            self.dialog.after(100, self._try_grab)
-
-        # Focus sur le champ de mot de passe
-        self.password_entry.focus()
-
-        # Bind Enter key
-        self.dialog.bind('<Return>', lambda e: self.ok_clicked())
-        self.dialog.bind('<Escape>', lambda e: self.cancel_clicked())
-
-        # Attend que la fenêtre soit fermée
-        self.dialog.wait_window()
-
-    def _try_grab(self):
-        """Essaie de faire le grab avec gestion d'erreur"""
-        try:
-            self.dialog.grab_set()
-        except tk.TclError:
-            # Si ça échoue encore, on continue sans grab (non modal)
-            print("Attention: Impossible de rendre la fenêtre modale")
+        # Focus sur le champ mot de passe après un délai
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(100, lambda: self.password_entry.setFocus())
 
     def center_window(self):
         """Centre la fenêtre sur l'écran"""
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (450 // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (350 // 2)
-        self.dialog.geometry(f"450x350+{x}+{y}")
+        if self.parent():
+            parent_geo = self.parent().geometry()
+            x = parent_geo.x() + (parent_geo.width() - self.width()) // 2
+            y = parent_geo.y() + (parent_geo.height() - self.height()) // 2
+            self.move(x, y)
+        else:
+            screen = QApplication.primaryScreen().geometry()
+            x = (screen.width() - self.width()) // 2
+            y = (screen.height() - self.height()) // 2
+            self.move(x, y)
 
     def create_widgets(self, message):
         """Crée les widgets de la fenêtre"""
-        main_frame = ttk.Frame(self.dialog, padding="20")
-        main_frame.pack(fill=tk.BOTH, expand=True)
+        main_layout = QVBoxLayout(self)
+        main_layout.setSpacing(20)
+        main_layout.setContentsMargins(20, 20, 20, 20)
 
         # Icône et titre
-        title_frame = ttk.Frame(main_frame)
-        title_frame.pack(fill=tk.X, pady=(0, 20))
+        title_frame = QFrame()
+        title_layout = QVBoxLayout(title_frame)
+        title_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        icon_label = ttk.Label(title_frame, text="🔐", font=('Arial', 36))
-        icon_label.pack()
+        icon_label = QLabel("🔐")
+        icon_font = QFont()
+        icon_font.setPointSize(36)
+        icon_label.setFont(icon_font)
+        icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title_layout.addWidget(icon_label)
 
-        message_label = ttk.Label(title_frame, text=message, font=('Arial', 12), 
-                                 wraplength=400, justify=tk.CENTER)
-        message_label.pack(pady=(10, 0))
+        message_label = QLabel(message)
+        message_font = QFont()
+        message_font.setPointSize(12)
+        message_label.setFont(message_font)
+        message_label.setWordWrap(True)
+        message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title_layout.addWidget(message_label)
+
+        main_layout.addWidget(title_frame)
 
         # Champ mot de passe
-        password_frame = ttk.LabelFrame(main_frame, text="Authentification", padding="15")
-        password_frame.pack(fill=tk.X, pady=(0, 20))
+        password_group = QGroupBox("Authentification")
+        password_layout = QVBoxLayout(password_group)
 
-        ttk.Label(password_frame, text="Mot de passe:").pack(anchor=tk.W)
+        password_layout.addWidget(QLabel("Mot de passe:"))
 
-        self.password_var = tk.StringVar()
-        self.password_entry = ttk.Entry(password_frame, textvariable=self.password_var, 
-                                       show="•", font=('Arial', 12))
-        self.password_entry.pack(fill=tk.X, pady=(5, 10))
+        self.password_entry = QLineEdit()
+        self.password_entry.setEchoMode(QLineEdit.EchoMode.Password)
+        password_font = QFont()
+        password_font.setPointSize(12)
+        self.password_entry.setFont(password_font)
+        password_layout.addWidget(self.password_entry)
 
         if self.is_setup:
             # Champ de confirmation pour la configuration
-            ttk.Label(password_frame, text="Confirmez le mot de passe:").pack(anchor=tk.W, pady=(10, 0))
+            password_layout.addWidget(QLabel("Confirmez le mot de passe:"))
 
-            self.confirm_var = tk.StringVar()
-            self.confirm_entry = ttk.Entry(password_frame, textvariable=self.confirm_var, 
-                                          show="•", font=('Arial', 12))
-            self.confirm_entry.pack(fill=tk.X, pady=(5, 0))
+            self.confirm_entry = QLineEdit()
+            self.confirm_entry.setEchoMode(QLineEdit.EchoMode.Password)
+            self.confirm_entry.setFont(password_font)
+            password_layout.addWidget(self.confirm_entry)
 
             # Conseils de sécurité
-            tips_frame = ttk.LabelFrame(main_frame, text="💡 Conseils de sécurité", padding="15")
-            tips_frame.pack(fill=tk.X, pady=(0, 20))
+            tips_group = QGroupBox("💡 Conseils de sécurité")
+            tips_layout = QVBoxLayout(tips_group)
 
             tips_text = ("• Utilisez au moins 8 caractères\n"
                         "• Mélangez majuscules, minuscules, chiffres\n"
@@ -102,63 +102,68 @@ class LoginDialog:
                         "• Évitez les mots du dictionnaire\n"
                         "• Ce mot de passe ne peut PAS être récupéré !")
 
-            tips_label = ttk.Label(tips_frame, text=tips_text, justify=tk.LEFT, 
-                                  foreground="#d35400")
-            tips_label.pack(anchor=tk.W)
+            tips_label = QLabel(tips_text)
+            tips_label.setStyleSheet("color: #d35400;")
+            tips_layout.addWidget(tips_label)
+
+            main_layout.addWidget(tips_group)
+
+        main_layout.addWidget(password_group)
 
         # Boutons
-        button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill=tk.X, pady=(10, 0))
+        button_frame = QFrame()
+        button_layout = QHBoxLayout(button_frame)
+        button_layout.addStretch()
 
-        # Style des boutons
-        style = ttk.Style()
-        style.configure('Success.TButton', foreground='white')
-        style.configure('Cancel.TButton', foreground='gray')
+        cancel_btn = QPushButton("Annuler")
+        cancel_btn.clicked.connect(self.reject)
+        button_layout.addWidget(cancel_btn)
 
-        cancel_btn = ttk.Button(button_frame, text="Annuler", command=self.cancel_clicked,
-                               style='Cancel.TButton')
-        cancel_btn.pack(side=tk.RIGHT, padx=(5, 0))
+        ok_btn = QPushButton("OK")
+        ok_btn.clicked.connect(self.accept_login)
+        ok_btn.setDefault(True)
+        button_layout.addWidget(ok_btn)
 
-        ok_btn = ttk.Button(button_frame, text="OK", command=self.ok_clicked,
-                           style='Success.TButton')
-        ok_btn.pack(side=tk.RIGHT)
+        main_layout.addWidget(button_frame)
 
-        # Rend le bouton OK par défaut
-        self.dialog.bind('<Return>', lambda e: self.ok_clicked())
-
-    def ok_clicked(self):
+    def accept_login(self):
         """Gère le clic sur OK"""
-        password = self.password_var.get()
+        password = self.password_entry.text().strip()
 
         if not password:
-            messagebox.showerror("Erreur", "Veuillez entrer un mot de passe")
-            self.password_entry.focus()
+            QMessageBox.critical(self, "Erreur", "Veuillez entrer un mot de passe")
+            self.password_entry.setFocus()
             return
 
         if self.is_setup:
-            confirm = self.confirm_var.get()
+            confirm = self.confirm_entry.text().strip()
             if password != confirm:
-                messagebox.showerror("Erreur", "Les mots de passe ne correspondent pas")
-                self.confirm_entry.focus()
+                QMessageBox.critical(self, "Erreur", "Les mots de passe ne correspondent pas")
+                self.confirm_entry.setFocus()
                 return
 
             if len(password) < 8:
-                messagebox.showerror("Erreur", 
+                QMessageBox.critical(self, "Erreur", 
                                    "Le mot de passe doit contenir au moins 8 caractères")
-                self.password_entry.focus()
+                self.password_entry.setFocus()
                 return
 
             # Validation basique de la force
             if password.lower() in ['password', '12345678', 'motdepasse', 'admin']:
-                if not messagebox.askyesno("Mot de passe faible", 
-                                         "Ce mot de passe est très faible. Voulez-vous continuer ?"):
-                    self.password_entry.focus()
+                reply = QMessageBox.question(self, "Mot de passe faible", 
+                                           "Ce mot de passe est très faible. Voulez-vous continuer ?")
+                if reply != QMessageBox.StandardButton.Yes:
+                    self.password_entry.setFocus()
                     return
 
         self.result = password
-        self.dialog.destroy()
+        self.accept()
 
-    def cancel_clicked(self):
-        """Gère le clic sur Annuler"""
-        self.result = None
-        self.dialog.destroy()
+    def keyPressEvent(self, event):
+        """Gère les touches pressées"""
+        if event.key() == Qt.Key.Key_Return or event.key() == Qt.Key.Key_Enter:
+            self.accept_login()
+        elif event.key() == Qt.Key.Key_Escape:
+            self.reject()
+        else:
+            super().keyPressEvent(event)

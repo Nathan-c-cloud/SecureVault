@@ -38,7 +38,7 @@ import sys
 try:
     from cryptography.hazmat.primitives import hashes
     from Crypto.Cipher import AES
-    import tkinter as tk
+    from PySide6.QtWidgets import QApplication
     print('✅ Toutes les dépendances sont disponibles')
 except ImportError as e:
     print(f'❌ Dépendance manquante: {e}')

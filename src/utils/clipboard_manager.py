@@ -13,6 +13,14 @@ try:
 except ImportError:
     PYPERCLIP_AVAILABLE = False
 
+# Import conditionnel de PySide6 pour le clipboard
+try:
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtGui import QClipboard
+    PYSIDE6_AVAILABLE = True
+except ImportError:
+    PYSIDE6_AVAILABLE = False
+
 
 class ClipboardManager:
     """Gestionnaire sécurisé du presse-papier"""
@@ -21,11 +29,6 @@ class ClipboardManager:
         self.auto_clear_delay = auto_clear_delay  # secondes
         self._clear_timer = None
         self._last_copied_content = None
-        self._fallback_root = None
-
-    def set_fallback_widget(self, root_widget):
-        """Définit le widget racine pour le fallback Tkinter"""
-        self._fallback_root = root_widget
 
     def copy_to_clipboard(self, text: str, auto_clear: bool = True) -> tuple[bool, str]:
         """
@@ -53,13 +56,14 @@ class ClipboardManager:
                 except Exception:
                     pass
 
-            # Fallback avec Tkinter
-            if not success and self._fallback_root:
+            # Fallback avec PySide6
+            if not success and PYSIDE6_AVAILABLE:
                 try:
-                    self._fallback_root.clipboard_clear()
-                    self._fallback_root.clipboard_append(text)
-                    self._fallback_root.update()
-                    success = True
+                    app = QApplication.instance()
+                    if app:
+                        clipboard = app.clipboard()
+                        clipboard.setText(text)
+                        success = True
                 except Exception:
                     pass
 
@@ -82,8 +86,11 @@ class ClipboardManager:
         try:
             if PYPERCLIP_AVAILABLE:
                 return pyperclip.paste()
-            elif self._fallback_root:
-                return self._fallback_root.clipboard_get()
+            elif PYSIDE6_AVAILABLE:
+                app = QApplication.instance()
+                if app:
+                    clipboard = app.clipboard()
+                    return clipboard.text()
         except Exception:
             pass
         return None
@@ -101,12 +108,14 @@ class ClipboardManager:
                 except Exception:
                     pass
 
-            # Fallback avec Tkinter
-            if not success and self._fallback_root:
+            # Fallback avec PySide6
+            if not success and PYSIDE6_AVAILABLE:
                 try:
-                    self._fallback_root.clipboard_clear()
-                    self._fallback_root.update()
-                    success = True
+                    app = QApplication.instance()
+                    if app:
+                        clipboard = app.clipboard()
+                        clipboard.clear()
+                        success = True
                 except Exception:
                     pass
 
@@ -152,7 +161,7 @@ class ClipboardManager:
         """Retourne des informations sur la sécurité du presse-papier"""
         return {
             'pyperclip_available': PYPERCLIP_AVAILABLE,
-            'fallback_available': self._fallback_root is not None,
+            'pyside6_available': PYSIDE6_AVAILABLE,
             'auto_clear_delay': self.auto_clear_delay,
             'has_scheduled_clear': self._clear_timer is not None,
             'last_copied_length': len(self._last_copied_content) if self._last_copied_content else 0
