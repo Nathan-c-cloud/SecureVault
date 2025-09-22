@@ -1,6 +1,6 @@
 import secrets
 import string
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 
 class PasswordGenerator:
@@ -8,13 +8,13 @@ class PasswordGenerator:
 
     def __init__(self):
         self.lowercase = string.ascii_lowercase
-        self.uppercase = string.ascii_uppercase  
+        self.uppercase = string.ascii_uppercase
         self.digits = string.digits
         self.special_chars = "!@#$%^&*()_+-=[]{}|;:,.<>?"
 
-    def generate_password(self, length: int = 12, use_uppercase: bool = True, 
-                         use_lowercase: bool = True, use_digits: bool = True, 
-                         use_special: bool = True, exclude_ambiguous: bool = False) -> str:
+    def generate_password(self, length: int = 12, use_uppercase: bool = True,
+                          use_lowercase: bool = True, use_digits: bool = True,
+                          use_special: bool = True, exclude_ambiguous: bool = False) -> str:
         """
         Génère un mot de passe selon les critères spécifiés
 
@@ -91,8 +91,8 @@ class PasswordGenerator:
 
         return ''.join(password_list)
 
-    def generate_memorable_password(self, num_words: int = 4, separator: str = '-', 
-                                   capitalize: bool = True, add_numbers: bool = True) -> str:
+    def generate_memorable_password(self, num_words: int = 4, separator: str = '-',
+                                    capitalize: bool = True, add_numbers: bool = True) -> str:
         """
         Génère un mot de passe mémorisable basé sur des mots
 

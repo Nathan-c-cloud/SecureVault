@@ -418,8 +418,11 @@ class MainWindow(QMainWindow):
                 password = dialog.result
 
                 if is_setup:
+                    print(f"🔧 Configuration du mot de passe maître...")
                     success, message = self.password_service.setup_master_password(password)
+                    print(f"📝 Résultat configuration: {success}, Message: {message}")
                 else:
+                    print(f"🔐 Tentative d'authentification...")
                     success, message = self.password_service.authenticate_user(password)
 
                 if success:
@@ -429,17 +432,37 @@ class MainWindow(QMainWindow):
                     self.update_activity()
                     self.status_bar.showMessage("Connecté avec succès")
                     self.update_stats()
+                    print("✅ Connexion réussie")
                     return  # Arrêter ici si connexion réussie
                 else:
+                    print(f"❌ Erreur: {message}")
                     QMessageBox.critical(self, "Erreur d'authentification", message)
-                    # Réessayer seulement en cas d'échec d'authentification
-                    QTimer.singleShot(100, self.show_login)
+                    # Pour la configuration initiale, ne pas reboucler automatiquement
+                    if is_setup:
+                        reply = QMessageBox.question(
+                            self,
+                            "Configuration échouée",
+                            f"La configuration a échoué: {message}\n\nVoulez-vous réessayer ?",
+                            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                        )
+                        if reply == QMessageBox.StandardButton.Yes:
+                            QTimer.singleShot(100, self.show_login)
+                        else:
+                            self.closing_app = True
+                            self.close()
+                    else:
+                        # Pour l'authentification, réessayer automatiquement
+                        QTimer.singleShot(100, self.show_login)
             else:
                 # Si dialog annulé, fermer l'application
+                print("🚪 Dialogue annulé par l'utilisateur")
                 self.closing_app = True
                 self.close()
 
         except Exception as e:
+            print(f"💥 Exception dans show_login: {e}")
+            import traceback
+            traceback.print_exc()
             QMessageBox.critical(self, "Erreur", f"Erreur lors de l'authentification : {e}")
             # En cas d'erreur, fermer l'application
             self.closing_app = True

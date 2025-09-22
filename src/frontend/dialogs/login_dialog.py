@@ -1,9 +1,9 @@
-from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, 
-    QPushButton, QFrame, QMessageBox, QApplication, QCheckBox, QGroupBox
-)
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QFrame, QMessageBox, QApplication, QCheckBox, QGroupBox
+)
 
 
 class LoginDialog(QDialog):
@@ -97,10 +97,10 @@ class LoginDialog(QDialog):
             tips_layout = QVBoxLayout(tips_group)
 
             tips_text = ("• Utilisez au moins 8 caractères\n"
-                        "• Mélangez majuscules, minuscules, chiffres\n"
-                        "• Incluez des caractères spéciaux (!@#$%...)\n"
-                        "• Évitez les mots du dictionnaire\n"
-                        "• Ce mot de passe ne peut PAS être récupéré !")
+                         "• Mélangez majuscules, minuscules, chiffres\n"
+                         "• Incluez des caractères spéciaux (!@#$%...)\n"
+                         "• Évitez les mots du dictionnaire\n"
+                         "• Ce mot de passe ne peut PAS être récupéré !")
 
             tips_label = QLabel(tips_text)
             tips_label.setStyleSheet("color: #d35400;")
@@ -139,23 +139,45 @@ class LoginDialog(QDialog):
             confirm = self.confirm_entry.text().strip()
             if password != confirm:
                 QMessageBox.critical(self, "Erreur", "Les mots de passe ne correspondent pas")
+                self.confirm_entry.clear()
                 self.confirm_entry.setFocus()
                 return
 
             if len(password) < 8:
-                QMessageBox.critical(self, "Erreur", 
-                                   "Le mot de passe doit contenir au moins 8 caractères")
+                QMessageBox.critical(self, "Erreur",
+                                     "Le mot de passe doit contenir au moins 8 caractères")
                 self.password_entry.setFocus()
                 return
 
             # Validation basique de la force
-            if password.lower() in ['password', '12345678', 'motdepasse', 'admin']:
-                reply = QMessageBox.question(self, "Mot de passe faible", 
-                                           "Ce mot de passe est très faible. Voulez-vous continuer ?")
+            if password.lower() in ['password', '12345678', 'motdepasse', 'admin', 'azerty', 'qwerty']:
+                reply = QMessageBox.question(self, "Mot de passe faible",
+                                             "Ce mot de passe est très faible. Voulez-vous continuer ?")
                 if reply != QMessageBox.StandardButton.Yes:
                     self.password_entry.setFocus()
                     return
 
+            # Vérification de la complexité
+            has_upper = any(c.isupper() for c in password)
+            has_lower = any(c.islower() for c in password)
+            has_digit = any(c.isdigit() for c in password)
+            has_special = any(c in "!@#$%^&*()_+-=[]{}|;:,.<>?" for c in password)
+
+            complexity_score = sum([has_upper, has_lower, has_digit, has_special])
+
+            if complexity_score < 3:
+                reply = QMessageBox.question(self, "Mot de passe simple",
+                                             f"Votre mot de passe pourrait être plus complexe.\n"
+                                             f"Il contient : {'✓' if has_upper else '✗'} Majuscules, "
+                                             f"{'✓' if has_lower else '✗'} Minuscules, "
+                                             f"{'✓' if has_digit else '✗'} Chiffres, "
+                                             f"{'✓' if has_special else '✗'} Caractères spéciaux\n\n"
+                                             f"Voulez-vous continuer ?")
+                if reply != QMessageBox.StandardButton.Yes:
+                    self.password_entry.setFocus()
+                    return
+
+        print(f"🔑 Mot de passe validé, longueur: {len(password)}")
         self.result = password
         self.accept()
 
